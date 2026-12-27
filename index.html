@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GitHub 加速下载 · 链接生成器</title>
-<meta name="description" content="粘贴 GitHub Release / raw / archive 链接，生成多个公开镜像加速链接。页面代码原创，镜像为第三方公开服务。">
+<meta name="description" content="粘贴 GitHub Release / raw / archive 链接，生成本站自建中转加速链接，第三方公开镜像兜底。">
 <style>
   :root{--bg:#ffffff;--canvas:#f6f8fa;--ink:#1f2328;--muted:#59636e;--line:#d1d9e0;--header:#24292f;--link:#0969da;--green:#1f883d;--green-hover:#1a7f37;--err:#d1242f;--radius:6px}
   *{box-sizing:border-box}
@@ -59,7 +59,7 @@
   <header>
     <span class="badge">链接生成器</span>
     <h1>GitHub 加速下载</h1>
-    <p class="sub">粘贴 GitHub 的 Release、raw 或 archive 链接，<br>一键生成多个公开镜像的加速链接，哪个快用哪个。</p>
+    <p class="sub">粘贴 GitHub 的 Release、raw 或 archive 链接，<br>一键生成本站自建中转加速链接，第三方公开镜像兜底。</p>
   </header>
 
   <section class="card">
@@ -93,9 +93,9 @@
   <section class="card">
     <h2>说明</h2>
     <p class="warn">
-      本页面代码为原创实现，只在你的浏览器里拼链接，不上传任何数据，历史记录也只存在本地。<br>
-      加速节点是第三方公开镜像服务，本站不运营这些节点，可用性和速度不保证，某个节点打不开就换一个试。<br>
-      镜像属于第三方中转，下载后请自行核对文件完整性（比如和 Release 页公布的 SHA256 对比），重要文件建议优先用原链接下载。
+      本页面代码为原创实现，历史记录只存在你的浏览器本地。<br>
+      加速链接优先由本站自己的 Netlify 函数中转 GitHub 文件，只转发你填写的 GitHub 公开文件，不保存文件内容。标注「兜底」的链接走第三方公开镜像服务（本站不运营），仅在自建中转不可用时使用，下载后请核对文件完整性。<br>
+      本站自建中转跑在免费额度上，大文件或下载的人多时可能变慢甚至暂时不可用，这时可以用兜底链接；下载后请自行核对文件完整性（比如和 Release 页公布的 SHA256 对比）。
     </p>
   </section>
 
@@ -104,13 +104,18 @@
 
 <script>
 "use strict";
-/* 原创实现：校验 GitHub 链接 -> 拼镜像前缀 -> 渲染结果与本地历史 */
-var MIRRORS = [
-  { name: "镜像一", prefix: "https://gh-proxy.com/" },
-  { name: "镜像二", prefix: "https://ghfast.top/" },
-  { name: "镜像三", prefix: "https://ghproxy.net/" },
-  { name: "镜像四", prefix: "https://mirror.ghproxy.com/" }
+/* 原创实现：校验 GitHub 链接 -> 生成本站中转链接 -> 渲染结果与本地历史 */
+/* 自建中转为主：本站 Netlify 函数流式转发；第三方公开镜像仅作兜底 */
+var FALLBACK_MIRRORS = [
+  { name: "兜底镜像 1", prefix: "https://gh-proxy.com/" },
+  { name: "兜底镜像 2", prefix: "https://ghfast.top/" },
+  { name: "兜底镜像 3", prefix: "https://ghproxy.net/" },
+  { name: "兜底镜像 4", prefix: "https://mirror.ghproxy.com/" }
 ];
+function proxyUrl(url) {
+  var base = /^https?:$/.test(location.protocol) ? location.origin : "";
+  return base + "/.netlify/functions/proxy?url=" + encodeURIComponent(url);
+}
 var ALLOWED_HOSTS = ["github.com", "raw.githubusercontent.com", "codeload.github.com"];
 var HIST_KEY = "gh-accel-history-v1";
 var HIST_MAX = 10;
@@ -256,9 +261,10 @@ function generate() {
     resultCard.hidden = true;
     return;
   }
-  showMsg("生成好了，哪个节点快就用哪个；都打不开时可以用最下面的原链接。", "ok");
+  showMsg("生成好了，优先点自建加速下载；打不开时用兜底镜像，最后还有原链接。", "ok");
   resultsEl.innerHTML = "";
-  MIRRORS.forEach(function (m) { addRow(m.name, m.prefix + r.url, false); });
+  addRow("自建加速", proxyUrl(r.url), false);
+  FALLBACK_MIRRORS.forEach(function (m) { addRow(m.name + "（兜底）", m.prefix + r.url, true); });
   addRow("原链接", r.url, true);
   resultCard.hidden = false;
   saveHistory(r.url);
