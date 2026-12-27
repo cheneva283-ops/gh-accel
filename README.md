@@ -1,5 +1,7 @@
 # GitHub 加速下载 · 自建中转 + 镜像兜底
 
+在线使用：https://merry-valkyrie-37056c.netlify.app/
+
 粘贴 GitHub 的 Release、raw 或 archive 链接，一键生成加速下载链接。**以本站自建中转为主**：文件优先由本站自己的 Netlify 函数从 GitHub 流式转发到你的浏览器；自建中转不可用（免费额度耗尽等）时，页面还提供第三方公开镜像作为**兜底**，并保留原链接。
 
 > [!WARNING]
