@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub 加速下载 · 链接生成器</title>
+<meta name="description" content="粘贴 GitHub Release / raw / archive 链接，生成多个公开镜像加速链接。页面代码原创，镜像为第三方公开服务。">
+<style>
+  :root{--bg:#ffffff;--canvas:#f6f8fa;--ink:#1f2328;--muted:#59636e;--line:#d1d9e0;--header:#24292f;--link:#0969da;--green:#1f883d;--green-hover:#1a7f37;--err:#d1242f;--radius:6px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;font-size:14px}
+  .topbar{background:var(--header);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+  .topbar .mark{width:32px;height:32px;border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:0 0 auto}
+  .topbar .name{font-size:16px;font-weight:600}
+  .topbar .sep{color:#8b949e}
+  .topbar .repo{color:#fff;font-weight:600}
+  .topbar .pill{border:1px solid #57606a;color:#c9d1d9;border-radius:999px;padding:1px 8px;font-size:12px}
+  .wrap{max-width:860px;margin:0 auto;padding:32px 16px 56px}
+  header{margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:20px}
+  .badge{display:none}
+  h1{margin:0 0 8px;font-size:28px;font-weight:600;letter-spacing:-.3px}
+  .sub{color:var(--muted);font-size:15px;line-height:1.6;margin:0}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  label{font-size:14px;font-weight:600;display:block;margin-bottom:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=url]{flex:1 1 320px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius);font-size:14px;color:var(--ink);background:#fff;outline:none;box-shadow:inset 0 1px 0 rgba(31,35,40,.04)}
+  input[type=url]:focus{border-color:var(--link);box-shadow:0 0 0 3px rgba(9,105,218,.25)}
+  button{cursor:pointer;border:1px solid rgba(31,35,40,.15);border-radius:var(--radius);font-size:14px;font-weight:600;padding:8px 16px;background:var(--canvas);color:var(--ink)}
+  button:hover{background:#eff1f3}
+  button:active{background:#e6eaef}
+  .primary{background:var(--green);color:#fff;border-color:rgba(31,35,40,.15)}
+  .primary:hover{background:var(--green-hover)}
+  .ghost{background:var(--canvas);color:var(--ink)}
+  .hint{font-size:13px;color:var(--muted);line-height:1.8;margin-top:10px}
+  .hint code{background:rgba(129,139,152,.12);border-radius:6px;padding:2px 6px;font-size:12px;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  #msg{display:none;margin-top:12px;font-size:14px;border-radius:var(--radius);padding:10px 14px;line-height:1.6;border:1px solid}
+  #msg.err{display:block;background:#ffebe9;color:#82071e;border-color:rgba(255,129,130,.4)}
+  #msg.ok{display:block;background:#dafbe1;color:#116329;border-color:rgba(74,194,107,.4)}
+  h2{font-size:16px;font-weight:600;margin:2px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eaeef2;flex-wrap:wrap}
+  .item:first-of-type{border-top:0}
+  .tag{flex:0 0 auto;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:#ddf4ff;color:#0550ae;border:1px solid rgba(84,174,255,.4)}
+  .tag.origin{background:var(--canvas);color:var(--muted);border-color:var(--line)}
+  .url{flex:1 1 260px;font-size:13px;word-break:break-all;color:var(--link);line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .mini{padding:5px 12px;font-size:13px}
+  a.dl{text-decoration:none;display:inline-block}
+  .hist-item{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #eaeef2;flex-wrap:wrap}
+  .hist-item:first-of-type{border-top:0}
+  .hist-url{flex:1 1 280px;font-size:13px;word-break:break-all;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .empty{color:var(--muted);font-size:14px;line-height:1.7}
+  .warn{font-size:13px;color:var(--muted);line-height:1.9}
+  footer{text-align:center;color:var(--muted);font-size:12px;line-height:1.9;margin-top:8px;border-top:1px solid var(--line);padding-top:16px}
+  @media (max-width:520px){h1{font-size:24px}.wrap{padding-top:20px}.topbar{padding:12px 16px}}
+</style>
+</head>
+<body>
+<div class="topbar"><span class="mark">G</span><span class="name">gh-accel</span><span class="sep">/</span><span class="repo">GitHub 加速下载</span><span class="pill">Public</span></div>
+<div class="wrap">
+  <header>
+    <span class="badge">链接生成器</span>
+    <h1>GitHub 加速下载</h1>
+    <p class="sub">粘贴 GitHub 的 Release、raw 或 archive 链接，<br>一键生成多个公开镜像的加速链接，哪个快用哪个。</p>
+  </header>
+
+  <section class="card">
+    <label for="src">GitHub 链接</label>
+    <div class="row">
+      <input type="url" id="src" placeholder="https://github.com/用户/仓库/releases/download/版本/文件" autocomplete="off" spellcheck="false">
+      <button class="primary" id="gen" type="button">生成加速链接</button>
+      <button class="ghost" id="paste" type="button">粘贴</button>
+    </div>
+    <p class="hint">
+      支持三类链接：<br>
+      · Release 文件 <code>github.com/…/releases/download/…</code><br>
+      · 原始文件 <code>raw.githubusercontent.com/…</code> 或 <code>github.com/…/blob/…</code>（自动转 raw）<br>
+      · 源码压缩包 <code>github.com/…/archive/…</code> 或 <code>codeload.github.com/…</code>
+    </p>
+    <div id="msg" role="status"></div>
+  </section>
+
+  <section class="card" id="resultCard" hidden>
+    <h2>生成的链接</h2>
+    <div id="results"></div>
+    <p class="hint">点「下载」直接开始下载；点「复制」把链接存到剪贴板，贴到下载工具里也可以。</p>
+  </section>
+
+  <section class="card">
+    <h2>最近用过</h2>
+    <div id="history"></div>
+    <p class="hint" id="histActions" hidden><button class="ghost mini" id="clearHist" type="button">清空历史</button></p>
+  </section>
+
+  <section class="card">
+    <h2>说明</h2>
+    <p class="warn">
+      本页面代码为原创实现，只在你的浏览器里拼链接，不上传任何数据，历史记录也只存在本地。<br>
+      加速节点是第三方公开镜像服务，本站不运营这些节点，可用性和速度不保证，某个节点打不开就换一个试。<br>
+      镜像属于第三方中转，下载后请自行核对文件完整性（比如和 Release 页公布的 SHA256 对比），重要文件建议优先用原链接下载。
+    </p>
+  </section>
+
+  <footer>GitHub 加速下载 · 原创单页工具 · MIT 许可</footer>
+</div>
+
+<script>
+"use strict";
+/* 原创实现：校验 GitHub 链接 -> 拼镜像前缀 -> 渲染结果与本地历史 */
+var MIRRORS = [
+  { name: "镜像一", prefix: "https://gh-proxy.com/" },
+  { name: "镜像二", prefix: "https://ghfast.top/" },
+  { name: "镜像三", prefix: "https://ghproxy.net/" },
+  { name: "镜像四", prefix: "https://mirror.ghproxy.com/" }
+];
+var ALLOWED_HOSTS = ["github.com", "raw.githubusercontent.com", "codeload.github.com"];
+var HIST_KEY = "gh-accel-history-v1";
+var HIST_MAX = 10;
+
+var srcEl = document.getElementById("src");
+var msgEl = document.getElementById("msg");
+var resultsEl = document.getElementById("results");
+var resultCard = document.getElementById("resultCard");
+var historyEl = document.getElementById("history");
+var histActions = document.getElementById("histActions");
+
+function showMsg(text, kind) {
+  msgEl.textContent = text;
+  msgEl.className = kind || "";
+}
+
+/* 把 blob 页面链接转成 raw 直链，其余原样返回；不合法返回 null 并给出原因 */
+function normalize(raw) {
+  var text = (raw || "").trim();
+  if (!text) return { error: "先粘贴一个 GitHub 链接哦。" };
+  if (!/^https?:\/\//i.test(text)) text = "https://" + text;
+  var u;
+  try { u = new URL(text); } catch (e) { return { error: "这个链接看起来不完整，检查一下再试。" }; }
+  if (u.protocol !== "https:") return { error: "只支持 https 链接。" };
+  var host = u.hostname.toLowerCase();
+  if (ALLOWED_HOSTS.indexOf(host) === -1) {
+    return { error: "只接受 github.com / raw.githubusercontent.com / codeload.github.com 的链接，这个域名不对：" + host };
+  }
+  var path = u.pathname;
+  if (host === "github.com") {
+    var blob = path.match(/^\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+    if (blob) {
+      return { url: "https://raw.githubusercontent.com/" + blob[1] + "/" + blob[2] + "/" + blob[3] };
+    }
+    var ok = /^\/[^/]+\/[^/]+\/(releases\/download\/|archive\/)/.test(path);
+    if (!ok) {
+      return { error: "这不是可下载的链接。请用 Release 文件、archive 压缩包或 blob 文件页的链接。" };
+    }
+  }
+  return { url: u.toString() };
+}
+
+function loadHistory() {
+  try {
+    var arr = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+    return Array.isArray(arr) ? arr.filter(function (x) { return typeof x === "string"; }) : [];
+  } catch (e) { return []; }
+}
+function saveHistory(url) {
+  var arr = loadHistory().filter(function (x) { return x !== url; });
+  arr.unshift(url);
+  try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, HIST_MAX))); } catch (e) {}
+  renderHistory();
+}
+function renderHistory() {
+  var arr = loadHistory();
+  historyEl.innerHTML = "";
+  histActions.hidden = arr.length === 0;
+  if (!arr.length) {
+    var p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = "还没有记录，生成一次后会出现在这里，下次点一下就能再用。";
+    historyEl.appendChild(p);
+    return;
+  }
+  arr.forEach(function (url) {
+    var row = document.createElement("div");
+    row.className = "hist-item";
+    var span = document.createElement("span");
+    span.className = "hist-url";
+    span.textContent = url;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ghost mini";
+    btn.textContent = "再用一次";
+    btn.addEventListener("click", function () {
+      srcEl.value = url;
+      generate();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    row.appendChild(span);
+    row.appendChild(btn);
+    historyEl.appendChild(row);
+  });
+}
+
+function copyText(text, btn) {
+  function done() {
+    var old = btn.textContent;
+    btn.textContent = "已复制";
+    setTimeout(function () { btn.textContent = old; }, 1400);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+  } else { fallbackCopy(text); done(); }
+}
+function fallbackCopy(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+function addRow(tagText, url, isOrigin) {
+  var row = document.createElement("div");
+  row.className = "item";
+  var tag = document.createElement("span");
+  tag.className = "tag" + (isOrigin ? " origin" : "");
+  tag.textContent = tagText;
+  var span = document.createElement("span");
+  span.className = "url";
+  span.textContent = url;
+  var copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "ghost mini";
+  copyBtn.textContent = "复制";
+  copyBtn.addEventListener("click", function () { copyText(url, copyBtn); });
+  var dl = document.createElement("a");
+  dl.className = "dl";
+  dl.href = url;
+  dl.target = "_blank";
+  dl.rel = "noopener noreferrer";
+  var dlBtn = document.createElement("button");
+  dlBtn.type = "button";
+  dlBtn.className = "primary mini";
+  dlBtn.textContent = "下载";
+  dl.appendChild(dlBtn);
+  row.appendChild(tag);
+  row.appendChild(span);
+  row.appendChild(copyBtn);
+  row.appendChild(dl);
+  resultsEl.appendChild(row);
+}
+
+function generate() {
+  var r = normalize(srcEl.value);
+  if (r.error) {
+    showMsg(r.error, "err");
+    resultCard.hidden = true;
+    return;
+  }
+  showMsg("生成好了，哪个节点快就用哪个；都打不开时可以用最下面的原链接。", "ok");
+  resultsEl.innerHTML = "";
+  MIRRORS.forEach(function (m) { addRow(m.name, m.prefix + r.url, false); });
+  addRow("原链接", r.url, true);
+  resultCard.hidden = false;
+  saveHistory(r.url);
+}
+
+document.getElementById("gen").addEventListener("click", generate);
+srcEl.addEventListener("keydown", function (e) { if (e.key === "Enter") generate(); });
+document.getElementById("paste").addEventListener("click", function () {
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then(function (t) {
+      if (t) { srcEl.value = t.trim(); generate(); }
+      else showMsg("剪贴板是空的，先复制一个 GitHub 链接。", "err");
+    }, function () {
+      showMsg("浏览器不让自动读剪贴板，长按输入框手动粘贴也可以。", "err");
+      srcEl.focus();
+    });
+  } else {
+    showMsg("这个浏览器不支持自动粘贴，长按输入框手动粘贴也可以。", "err");
+    srcEl.focus();
+  }
+});
+document.getElementById("clearHist").addEventListener("click", function () {
+  try { localStorage.removeItem(HIST_KEY); } catch (e) {}
+  renderHistory();
+});
+renderHistory();
+</script>
+</body>
+</html>
